@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Downloaded at run/build time; not committed
+openhgr/models/hand_landmarker.task
+
+# Original TensorFlow/scikit-learn artefacts: local only
+/original_artifacts/

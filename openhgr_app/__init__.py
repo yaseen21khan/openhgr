@@ -1,0 +1,1 @@
+"""OpenHGR desktop demonstration program."""

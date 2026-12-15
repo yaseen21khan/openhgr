@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openhgr"
+version = "0.1.0"
+description = "Configurable two-handed hand-gesture recognition from video: choose and rename the active gestures at run time, no retraining"
+readme = "README.md"
+requires-python = ">=3.9,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Yaseen Khan" },
+    { name = "Sonain Jamil" },
+    { name = "Oh-Jin Kwon" },
+    { name = "Jaeho Kim" },
+]
+keywords = ["hand gesture recognition", "human-machine interaction", "mediapipe", "onnx", "computer vision"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+    "Topic :: Scientific/Engineering :: Human Machine Interfaces",
+]
+
+# Bounded version ranges: new major releases of a dependency are not picked
+# up automatically.
+dependencies = [
+    "mediapipe>=0.10.14,<0.11",
+    "onnxruntime>=1.17,<2.0",
+    "numpy>=1.24,<2.0",
+    "opencv-python>=4.8,<5.0",
+]
+
+[project.optional-dependencies]
+convert = ["tensorflow>=2.13,<2.16", "tf2onnx>=1.16", "h5py", "onnx"]
+build = ["pyinstaller>=6.0"]
+test = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://github.com/yaseen21khan/openhgr"
+Issues = "https://github.com/yaseen21khan/openhgr/issues"
+
+[project.scripts]
+openhgr-demo = "openhgr_app.live_demo:main"
+openhgr-download-demo = "openhgr.download:main"
+
+[tool.setuptools.packages.find]
+include = ["openhgr*", "openhgr_app*"]
+
+[tool.setuptools.package-data]
+openhgr = ["models/*.csv", "models/*.json", "models/*.onnx"]
