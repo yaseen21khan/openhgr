@@ -11,6 +11,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:   # manual trial run: builds the executables only, publishes nothing
 
 jobs:
   executables:
@@ -43,6 +44,7 @@ jobs:
 
   github-release:
     needs: executables
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -57,6 +59,7 @@ jobs:
 
   pypi:
     needs: github-release
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
