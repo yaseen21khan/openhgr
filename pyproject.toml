@@ -7,7 +7,7 @@ name = "openhgr"
 version = "0.1.0"
 description = "Configurable two-handed hand-gesture recognition from video: choose and rename the active gestures at run time, no retraining"
 readme = "README.md"
-requires-python = ">=3.9,<3.13"
+requires-python = ">=3.10,<3.13"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [

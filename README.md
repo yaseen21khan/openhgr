@@ -32,7 +32,9 @@ dataset's gesture numbering.
 pip install openhgr
 ```
 
-Python 3.9 to 3.12 on Windows, macOS or Linux. On first use, OpenHGR downloads
+Python 3.10 to 3.12 on Windows, macOS or Linux. On Linux, MediaPipe also needs
+the OpenGL ES/EGL system libraries (Debian/Ubuntu:
+`sudo apt-get install libgles2 libegl1 libgl1`). On first use, OpenHGR downloads
 the MediaPipe hand-landmark model (about 8 MB) once into a per-user cache
 folder (`%LOCALAPPDATA%\openhgr`, `~/Library/Caches/openhgr` or
 `~/.cache/openhgr`; override with the `OPENHGR_CACHE_DIR` environment variable).
