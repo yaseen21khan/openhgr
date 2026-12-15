@@ -1,7 +1,9 @@
 # OpenHGR
 
-**Open-source software for two-handed hand-gesture recognition with run-time
-configurable command vocabularies.**
+[![PyPI](https://img.shields.io/pypi/v/openhgr.svg)](https://pypi.org/project/openhgr/) [![Tests](https://github.com/yaseen21khan/openhgr/actions/workflows/tests.yml/badge.svg)](https://github.com/yaseen21khan/openhgr/actions/workflows/tests.yml) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25236023.svg)](https://doi.org/10.5281/zenodo.25236023) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**A flexible, cross-platform framework for dual-hand gesture recognition, with
+run-time configurable command vocabularies.**
 
 OpenHGR recognises two-handed hand gestures from an ordinary webcam or video.
 Your application chooses which gestures are active (any subset, from one to
@@ -127,13 +129,13 @@ builds the executables, creates the GitHub Release and publishes to PyPI.
 If you use OpenHGR (the code, the bundled model or the executables), please
 cite the software paper:
 
-> Y. Khan, S. Jamil, O.-J. Kwon, J. Kim, "OpenHGR: Open-source software for two-handed hand-gesture
-> recognition with run-time configurable command vocabularies", *SoftwareX*
-> (under review), 2026.
+> Y. Khan, S. Jamil, O.-J. Kwon, J. Kim, "OpenHGR: A Flexible and Cross-Platform
+> Framework for Dual-Hand Gesture Recognition", *SoftwareX* (under review), 2026.
+
+Software archive (v0.1.0): https://doi.org/10.5281/zenodo.25236023
 
 Machine-readable citation data is in [CITATION.cff](CITATION.cff); GitHub shows
-it as "Cite this repository". The DOI of the archived release will be added
-after the first release.
+it as "Cite this repository".
 
 ## License
 

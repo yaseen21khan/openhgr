@@ -5,6 +5,8 @@ abstract: "Open-source software for two-handed hand-gesture recognition with run
 type: software
 version: 0.1.0
 license: MIT
+doi: 10.5281/zenodo.25236023
+repository-code: "https://github.com/yaseen21khan/openhgr"
 authors:
   - family-names: Khan
     given-names: Yaseen
@@ -21,7 +23,7 @@ keywords:
   - ONNX Runtime
 preferred-citation:
   type: article
-  title: "OpenHGR: Open-source software for two-handed hand-gesture recognition with run-time configurable command vocabularies"
+  title: "OpenHGR: A Flexible and Cross-Platform Framework for Dual-Hand Gesture Recognition"
   authors:
     - family-names: Khan
       given-names: Yaseen
