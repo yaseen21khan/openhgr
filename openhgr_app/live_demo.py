@@ -1,24 +1,42 @@
 """
 OpenHGR desktop demo (also distributed as a stand-alone executable).
 
-  1. A Tkinter checklist lets the user pick which gestures to enable.
+  1. A Tkinter checklist lets the user pick which gestures to enable and the
+     camera to use. Enter starts, Escape cancels.
   2. A webcam window shows the recognised gesture and its confidence.
   3. ESC (or closing the window) quits.
 
-Usage:  openhgr-demo [--camera INDEX]
+Usage:  openhgr-demo [--camera INDEX_OR_VIDEO_FILE]
 """
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import time
 import tkinter as tk
 from tkinter import messagebox
 
-import cv2
+# Windows Media Foundation: hardware transforms make some webcams very slow to
+# open or stop them delivering frames. Must be set before cv2 is imported.
+os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
 
-from openhgr import GestureRecognizer, load_all_labels
+import cv2  # noqa: E402
+
+from openhgr import GestureRecognizer, load_all_labels  # noqa: E402
 
 APP_TITLE = "OpenHGR"
+FIRST_FRAME_TIMEOUT_S = 6.0
+BLACK_LEVEL = 3.0          # mean pixel value below which a frame counts as black
+
+CAMERA_HELP = (
+    "Check that:\n"
+    " - no other program (Teams, Zoom, WhatsApp, the Camera app...) is using the camera,\n"
+    " - the camera's privacy shutter or keyboard camera switch is open,\n"
+    " - Windows Settings > Privacy & security > Camera allows desktop apps,\n"
+    " - the camera works in the Windows Camera app.\n"
+    "If you have several cameras, choose another camera number."
+)
 
 
 def _error(message: str) -> None:
@@ -30,35 +48,45 @@ def _error(message: str) -> None:
     root.destroy()
 
 
-def pick_gestures() -> list[str] | None:
-    """Tkinter checklist. Returns the chosen gesture names, or None if cancelled."""
+def pick_gestures(default_camera: int = 0) -> tuple[list[str], int] | None:
+    """Tkinter checklist. Returns (chosen gesture names, camera index), or None if cancelled."""
     all_labels = load_all_labels()
 
     root = tk.Tk()
     root.title(f"{APP_TITLE} - select gestures")
-    root.geometry("360x560")
+    root.geometry("360x600")
 
-    selected: list[str] = []
+    result: dict = {}
     vars_by_name: dict[str, tk.BooleanVar] = {}
 
     def set_all(value: bool) -> None:
         for v in vars_by_name.values():
             v.set(value)
 
-    def on_start() -> None:
+    def on_start(_event=None) -> None:
         chosen = [name for name, v in vars_by_name.items() if v.get()]
         if not chosen:
             messagebox.showwarning(APP_TITLE, "Select at least one gesture.")
             return
-        selected.extend(chosen)
+        try:
+            cam = int(camera_var.get())
+        except (tk.TclError, ValueError):
+            messagebox.showwarning(APP_TITLE, "The camera number must be 0, 1, 2, ...")
+            return
+        result["gestures"], result["camera"] = chosen, cam
         root.destroy()
 
     # Pack the bottom widgets FIRST so the expanding list cannot push them off-screen.
     tk.Button(
-        root, text="Start Live Recognition", command=on_start, bg="#2e7d32", fg="white"
+        root, text="Start Live Recognition  (Enter)", command=on_start, bg="#2e7d32", fg="white"
     ).pack(side="bottom", fill="x", padx=10, pady=10)
+    cam_row = tk.Frame(root)
+    cam_row.pack(side="bottom", fill="x", padx=10)
+    tk.Label(cam_row, text="Camera number:").pack(side="left")
+    camera_var = tk.StringVar(value=str(default_camera))
+    tk.Spinbox(cam_row, from_=0, to=9, width=4, textvariable=camera_var).pack(side="left", padx=6)
     buttons = tk.Frame(root)
-    buttons.pack(side="bottom", fill="x", padx=10)
+    buttons.pack(side="bottom", fill="x", padx=10, pady=(0, 6))
     tk.Button(buttons, text="Select all", command=lambda: set_all(True)).pack(side="left")
     tk.Button(buttons, text="Clear all", command=lambda: set_all(False)).pack(side="left", padx=6)
 
@@ -82,11 +110,55 @@ def pick_gestures() -> list[str] | None:
         )
         vars_by_name[label.name] = var
 
+    root.bind("<Return>", on_start)
+    root.bind("<KP_Enter>", on_start)
+    root.bind("<Escape>", lambda e: root.destroy())
     root.mainloop()
-    return selected or None
+    if not result:
+        return None
+    return result["gestures"], result["camera"]
 
 
-def run_live_recognition(gestures: list[str], camera: int = 0) -> None:
+def _first_frame(cap: cv2.VideoCapture, timeout_s: float):
+    """Read until the first frame arrives (webcams often need a moment to warm up)."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        ok, frame = cap.read()
+        if ok and frame is not None:
+            return frame
+        time.sleep(0.05)
+    return None
+
+
+def open_camera(source: int | str):
+    """Open a webcam (trying the other Windows backend if needed) or a video file.
+
+    Returns (capture, first_frame), or (None, None) if no frame could be read.
+    """
+    if isinstance(source, str):  # video file, useful for testing
+        cap = cv2.VideoCapture(source)
+        frame = _first_frame(cap, 2.0) if cap.isOpened() else None
+        return (cap, frame) if frame is not None else (None, None)
+
+    backends = [cv2.CAP_ANY]
+    if sys.platform == "win32":
+        backends = [cv2.CAP_MSMF, cv2.CAP_DSHOW]
+    for api in backends:
+        cap = cv2.VideoCapture(source, api)
+        if not cap.isOpened():
+            cap.release()
+            continue
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+        frame = _first_frame(cap, FIRST_FRAME_TIMEOUT_S)
+        if frame is not None:
+            print(f"Camera {source} opened with backend {cap.getBackendName()}")
+            return cap, frame
+        cap.release()
+    return None, None
+
+
+def run_live_recognition(gestures: list[str], camera: int | str = 0) -> None:
     print("Loading model and starting camera... (the first run downloads the")
     print("MediaPipe hand-landmark model, about 8 MB, once)")
     try:
@@ -96,27 +168,41 @@ def run_live_recognition(gestures: list[str], camera: int = 0) -> None:
         return
     print("Active gestures:", recognizer.active_gestures)
 
-    cap = cv2.VideoCapture(camera)
-    if not cap.isOpened():
+    cap, frame = open_camera(camera)
+    if cap is None:
         recognizer.close()
-        _error(f"Could not open webcam {camera}.")
+        _error(f"Camera {camera} opened no picture: it sent no images.\n\n{CAMERA_HELP}")
         return
 
     window_name = f"{APP_TITLE} live recognition - ESC to quit"
+    cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+    black_since = None
     try:
         while True:
-            ok, frame = cap.read()
-            if not ok:
-                break
             label, confidence = recognizer.predict(frame)
             text = f"{label} ({confidence:.0%})" if label else "No gesture detected"
+            if frame.mean() < BLACK_LEVEL:
+                black_since = black_since or time.monotonic()
+            else:
+                black_since = None
+            if black_since and time.monotonic() - black_since > 2.0:
+                text = "Camera image is black: privacy shutter closed or camera in use?"
             cv2.rectangle(frame, (0, 0), (frame.shape[1], 60), (30, 30, 30), -1)
             cv2.putText(frame, text, (10, 40), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+            if frame.shape[1] > 1280:  # keep the window on screen for 1080p cameras
+                scale = 1280 / frame.shape[1]
+                frame = cv2.resize(frame, (1280, int(frame.shape[0] * scale)))
             cv2.imshow(window_name, frame)
             if cv2.waitKey(1) & 0xFF == 27:  # ESC
                 break
             if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
                 break  # window closed
+            ok, frame = cap.read()
+            if not ok or frame is None:
+                frame = _first_frame(cap, 3.0)  # tolerate a short hiccup
+                if frame is None:
+                    _error(f"Camera {camera} stopped sending images.\n\n{CAMERA_HELP}")
+                    break
     finally:
         cap.release()
         cv2.destroyAllWindows()
@@ -125,14 +211,17 @@ def run_live_recognition(gestures: list[str], camera: int = 0) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="OpenHGR live gesture-recognition demo")
-    parser.add_argument("--camera", type=int, default=0, help="webcam index (default 0)")
+    parser.add_argument("--camera", default="0",
+                        help="webcam number (default 0) or a video file to test with")
     args, _ = parser.parse_known_args()
+    source: int | str = int(args.camera) if args.camera.isdigit() else args.camera
 
-    gestures = pick_gestures()
-    if gestures is None:
+    picked = pick_gestures(source if isinstance(source, int) else 0)
+    if picked is None:
         print("No gestures selected, exiting.")
         return
-    run_live_recognition(gestures, args.camera)
+    gestures, camera = picked
+    run_live_recognition(gestures, source if isinstance(source, str) else camera)
 
 
 if __name__ == "__main__":
