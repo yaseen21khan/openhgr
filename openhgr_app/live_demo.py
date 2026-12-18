@@ -140,19 +140,26 @@ def open_camera(source: int | str):
         frame = _first_frame(cap, 2.0) if cap.isOpened() else None
         return (cap, frame) if frame is not None else (None, None)
 
-    backends = [cv2.CAP_ANY]
+    # (backend, FOURCC, width, height). Many webcams crop 640x480 from the centre of
+    # the sensor (a zoomed-in picture), so ask for a wide mode. Under DirectShow some
+    # webcams stream 1280x720 at about 1 fps but 1920x1080 MJPG at full speed; large
+    # frames are scaled down for display.
+    modes = [(cv2.CAP_ANY, None, 1280, 720)]
     if sys.platform == "win32":
-        backends = [cv2.CAP_MSMF, cv2.CAP_DSHOW]
-    for api in backends:
+        modes = [(cv2.CAP_MSMF, None, 1280, 720), (cv2.CAP_DSHOW, "MJPG", 1920, 1080)]
+    for api, fourcc, width, height in modes:
         cap = cv2.VideoCapture(source, api)
         if not cap.isOpened():
             cap.release()
             continue
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+        if fourcc:
+            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         frame = _first_frame(cap, FIRST_FRAME_TIMEOUT_S)
         if frame is not None:
-            print(f"Camera {source} opened with backend {cap.getBackendName()}")
+            print(f"Camera {source} opened with backend {cap.getBackendName()} "
+                  f"at {frame.shape[1]}x{frame.shape[0]}")
             return cap, frame
         cap.release()
     return None, None
